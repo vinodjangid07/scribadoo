@@ -1,29 +1,55 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
+import { useTopLoader } from "nextjs-toploader";
 import { useUser } from "@/context/user-context";
 import { useDashboard } from "@/context/dashboard-context";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { LoadingSpinner } from "@/components/shared/loading-spinner";
 import {
   LayoutDashboard,
   BookOpen,
   Users,
   Search,
-  Calendar,
   CheckSquare,
   CreditCard,
-  Menu,
   LogOut,
-  ChevronRight,
   ArrowRight,
 } from "lucide-react";
+
+function NavPendingIndicator({ variant }: { variant: "sidebar" | "mobile" }) {
+  const { pending } = useLinkStatus();
+
+  if (variant === "mobile") {
+    return (
+      <span
+        aria-hidden="true"
+        className={`absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-[#18181B] dark:bg-[#EDEDED] transition-opacity duration-150 ${
+          pending ? "opacity-100 delay-100 animate-pulse" : "opacity-0"
+        }`}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`ml-auto hidden lg:inline-flex w-3.5 h-3.5 items-center justify-center text-[#71717A] dark:text-[#A1A1AA] transition-opacity duration-150 ${
+        pending ? "opacity-100 delay-100" : "opacity-0"
+      }`}
+    >
+      <LoadingSpinner size={14} />
+    </span>
+  );
+}
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const loader = useTopLoader();
   const { user, profile, signOut } = useUser();
   const { students, batches } = useDashboard();
 
@@ -51,39 +77,24 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isStudents = pathname.startsWith("/students");
   const isAttendance = pathname.startsWith("/attendance");
   const isFees = pathname.startsWith("/fees");
-  const isStudentDetail = pathname.match(/^\/students\/[^/]+$/);
 
-  const currentPage = isStudentDetail
-    ? "Student Profile"
-    : isDashboard
-    ? "Dashboard"
-    : isAttendance
-    ? "Attendance"
-    : isFees
-    ? "Fees"
-    : isStudents
-    ? "Students"
-    : "Batches";
-
-  const [todayFormatted, setTodayFormatted] = useState("");
-  useEffect(() => {
-    setTodayFormatted(
-      new Date().toLocaleDateString("en-US", {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-      })
-    );
-  }, []);
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchQuery("");
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setSearchOpen((prev) => !prev);
+        setSearchOpen((prev) => {
+          if (prev) setSearchQuery("");
+          return !prev;
+        });
       }
       if (e.key === "Escape") {
         setSearchOpen(false);
+        setSearchQuery("");
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -93,8 +104,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (searchOpen) {
       setTimeout(() => searchInputRef.current?.focus(), 50);
-    } else {
-      setSearchQuery("");
     }
   }, [searchOpen]);
 
@@ -184,75 +193,32 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <nav className="p-2 md:p-2 lg:p-3 flex flex-col gap-1">
-            <Link
-              href="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Dashboard"
-              className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                isDashboard
-                  ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-              }`}
-            >
-              <LayoutDashboard className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="md:hidden lg:inline">Dashboard</span>
-            </Link>
-
-            <Link
-              href="/batches"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Batches"
-              className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                isBatches
-                  ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-              }`}
-            >
-              <BookOpen className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="md:hidden lg:inline">Batches</span>
-            </Link>
-
-            <Link
-              href="/attendance"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Attendance"
-              className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                isAttendance
-                  ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-              }`}
-            >
-              <CheckSquare className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="md:hidden lg:inline">Attendance</span>
-            </Link>
-
-            <Link
-              href="/students"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Students"
-              className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                isStudents
-                  ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-              }`}
-            >
-              <Users className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="md:hidden lg:inline">Students</span>
-            </Link>
-
-            <Link
-              href="/fees"
-              onClick={() => setMobileMenuOpen(false)}
-              title="Fees"
-              className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                isFees
-                  ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-              }`}
-            >
-              <CreditCard className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-              <span className="md:hidden lg:inline">Fees</span>
-            </Link>
+            {[
+              { href: "/dashboard", label: "Dashboard", active: isDashboard, icon: LayoutDashboard },
+              { href: "/batches", label: "Batches", active: isBatches, icon: BookOpen },
+              { href: "/attendance", label: "Attendance", active: isAttendance, icon: CheckSquare },
+              { href: "/students", label: "Students", active: isStudents, icon: Users },
+              { href: "/fees", label: "Fees", active: isFees, icon: CreditCard },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  title={item.label}
+                  className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
+                    item.active
+                      ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
+                      : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
+                  <span className="md:hidden lg:inline">{item.label}</span>
+                  <NavPendingIndicator variant="sidebar" />
+                </Link>
+              );
+            })}
           </nav>
         </div>
       </aside>
@@ -371,81 +337,41 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         aria-label="Mobile Navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFFFF]/95 dark:bg-[#1C1C1C]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.12] px-1.5 py-1 flex items-center justify-around shadow-lg"
       >
-        <Link
-          href="/dashboard"
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-            isDashboard
-              ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-              : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-          }`}
-        >
-          <div className={`p-1 rounded-lg ${isDashboard ? "bg-[#F4F4F0] dark:bg-[#262626]" : ""}`}>
-            <LayoutDashboard className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] tracking-tight mt-0.5">Dashboard</span>
-        </Link>
-
-        <Link
-          href="/batches"
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-            isBatches
-              ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-              : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-          }`}
-        >
-          <div className={`p-1 rounded-lg ${isBatches ? "bg-[#F4F4F0] dark:bg-[#262626]" : ""}`}>
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] tracking-tight mt-0.5">Batches</span>
-        </Link>
-
-        <Link
-          href="/attendance"
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-            isAttendance
-              ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-              : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-          }`}
-        >
-          <div className={`p-1 rounded-lg ${isAttendance ? "bg-[#18181B] dark:bg-[#EDEDED] text-white dark:text-[#121212]" : ""}`}>
-            <CheckSquare className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] tracking-tight mt-0.5">Roll Call</span>
-        </Link>
-
-        <Link
-          href="/students"
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-            isStudents
-              ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-              : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-          }`}
-        >
-          <div className={`p-1 rounded-lg ${isStudents ? "bg-[#F4F4F0] dark:bg-[#262626]" : ""}`}>
-            <Users className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] tracking-tight mt-0.5">Students</span>
-        </Link>
-
-        <Link
-          href="/fees"
-          className={`flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-            isFees
-              ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-              : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-          }`}
-        >
-          <div className={`p-1 rounded-lg ${isFees ? "bg-[#F4F4F0] dark:bg-[#262626]" : ""}`}>
-            <CreditCard className="w-4 h-4" />
-          </div>
-          <span className="text-[10px] tracking-tight mt-0.5">Fees</span>
-        </Link>
+        {[
+          { href: "/dashboard", label: "Dashboard", active: isDashboard, icon: LayoutDashboard, emphasized: false },
+          { href: "/batches", label: "Batches", active: isBatches, icon: BookOpen, emphasized: false },
+          { href: "/attendance", label: "Roll Call", active: isAttendance, icon: CheckSquare, emphasized: true },
+          { href: "/students", label: "Students", active: isStudents, icon: Users, emphasized: false },
+          { href: "/fees", label: "Fees", active: isFees, icon: CreditCard, emphasized: false },
+        ].map((item) => {
+          const Icon = item.icon;
+          const activeBoxClass = item.emphasized
+            ? "bg-[#18181B] dark:bg-[#EDEDED] text-[#FBFBF9] dark:text-[#121212]"
+            : "bg-[#F4F4F0] dark:bg-[#262626]";
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`relative flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
+                item.active
+                  ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
+                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
+              }`}
+            >
+              <NavPendingIndicator variant="mobile" />
+              <div className={`p-1 rounded-lg ${item.active ? activeBoxClass : ""}`}>
+                <Icon className="w-4 h-4" />
+              </div>
+              <span className="text-[10px] tracking-tight mt-0.5">{item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
 
       {/* Quick search modal (Cmd+K) */}
       {searchOpen && (
         <div
-          onClick={() => setSearchOpen(false)}
+          onClick={closeSearch}
           className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/40 dark:bg-black/70 backdrop-blur-[2px]"
         >
           <div
@@ -464,7 +390,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               />
               <button
                 type="button"
-                onClick={() => setSearchOpen(false)}
+                onClick={closeSearch}
                 className="text-xs text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] px-1.5 py-0.5 rounded border border-black/[0.06] dark:border-white/[0.08] cursor-pointer"
               >
                 ESC
@@ -482,7 +408,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                       key={b.id}
                       type="button"
                       onClick={() => {
-                        setSearchOpen(false);
+                        closeSearch();
+                        loader.start();
                         router.push(`/students?batchId=${b.id}`);
                       }}
                       className="w-full text-left p-2.5 rounded-xl hover:bg-[#F4F4F0] dark:hover:bg-[#262626] flex items-center justify-between text-xs transition-colors cursor-pointer"
@@ -509,7 +436,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                       key={s.id}
                       type="button"
                       onClick={() => {
-                        setSearchOpen(false);
+                        closeSearch();
+                        loader.start();
                         router.push(`/students/${s.id}`);
                       }}
                       className="w-full text-left p-2.5 rounded-xl hover:bg-[#F4F4F0] dark:hover:bg-[#262626] flex items-center justify-between text-xs transition-colors cursor-pointer"

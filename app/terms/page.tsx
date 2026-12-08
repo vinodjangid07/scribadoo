@@ -111,7 +111,7 @@ export default function TermsOfServicePage() {
               5. Financial Records &amp; Disclaimers
             </h2>
             <p className="text-sm sm:text-base text-[#52525B] dark:text-[#A3A3A3] leading-relaxed">
-              Scribadoo is a record-keeping and fee-tracking tool—it does not process payments, hold funds, or act as a payment gateway. You are responsible for verifying actual Cash, UPI, or bank transfers received and for any tax or accounting obligations applicable to your teaching practice.
+              Scribadoo is a record-keeping and fee-tracking tool; it does not process payments, hold funds, or act as a payment gateway. You are responsible for verifying actual Cash, UPI, or bank transfers received and for any tax or accounting obligations applicable to your teaching practice.
             </p>
           </section>
 

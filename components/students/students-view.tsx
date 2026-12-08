@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import { useTopLoader } from "nextjs-toploader";
 import { StudentItem, StudentModal } from "./student-modal";
 import { BatchItem } from "@/types/dashboard";
 import { useDashboard } from "@/context/dashboard-context";
@@ -33,6 +34,7 @@ export function StudentsView({
   initialBatchId,
 }: StudentsViewProps) {
   const router = useRouter();
+  const loader = useTopLoader();
   const {
     students: contextStudents,
     batches: contextBatches,
@@ -182,6 +184,14 @@ export function StudentsView({
     });
   }, [students, searchQuery, selectedBatchId, showArchived]);
 
+  const openStudentProfile = useCallback(
+    (studentId: string) => {
+      loader.start();
+      router.push(`/students/${studentId}`);
+    },
+    [loader, router]
+  );
+
   const renderStudentCard = useCallback(
     (student: StudentItem) => {
       const meta = studentMetaMap.get(student.id);
@@ -191,7 +201,7 @@ export function StudentsView({
       return (
         <div
           key={student.id}
-          onClick={() => router.push(`/students/${student.id}`)}
+          onClick={() => openStudentProfile(student.id)}
           className="bg-[#FFFFFF] dark:bg-[#191919] rounded-2xl border border-black/[0.07] dark:border-white/[0.08] hover:border-black/[0.15] dark:hover:border-white/[0.16] transition-colors cursor-pointer group overflow-hidden flex flex-col justify-between"
         >
           <div className="p-4 sm:p-5 flex items-start justify-between gap-3">
@@ -402,7 +412,7 @@ export function StudentsView({
                         return (
                           <tr
                             key={student.id}
-                            onClick={() => router.push(`/students/${student.id}`)}
+                            onClick={() => openStudentProfile(student.id)}
                             className="hover:bg-[#F9F9F7] dark:hover:bg-white/[0.025] transition-colors cursor-pointer group"
                           >
                             <td className="py-3.5 px-5">

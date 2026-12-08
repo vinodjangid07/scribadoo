@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTopLoader } from "nextjs-toploader";
 import { BatchItem, AttendanceStatus, BatchAttendanceEntry } from "@/types/dashboard";
 import { saveBatchAttendance } from "@/app/actions/attendance";
 import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
@@ -59,6 +60,7 @@ export function AttendanceView({
   initialIsRecorded = false,
 }: AttendanceViewProps) {
   const router = useRouter();
+  const loader = useTopLoader();
   const [isPending, startTransition] = useTransition();
 
   const [selectedDate, setSelectedDate] = useState<string>(
@@ -89,6 +91,7 @@ export function AttendanceView({
   }, [initialBatchId, initialDate, initialEntries, initialIsRecorded, initialBatches]);
 
   const navigateTo = (batchId: string, date: string) => {
+    loader.start();
     startTransition(() => {
       router.push(`/attendance?batchId=${batchId}&date=${date}`, { scroll: false });
     });

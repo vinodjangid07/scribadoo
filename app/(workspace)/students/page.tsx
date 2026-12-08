@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StudentsView } from "@/components/students/students-view";
 import { BatchItem, StudentItem } from "@/types/dashboard";
 
@@ -87,12 +86,10 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   }));
 
   return (
-    <DashboardShell>
-      <StudentsView
-        initialStudents={initialStudents}
-        initialBatches={initialBatches}
-        initialBatchId={initialBatchId}
-      />
-    </DashboardShell>
+    <StudentsView
+      initialStudents={initialStudents}
+      initialBatches={initialBatches}
+      initialBatchId={initialBatchId}
+    />
   );
 }

@@ -1,6 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { FeesView } from "@/components/fees/fees-view";
 import { getMonthlyFees } from "@/app/actions/fees";
 
@@ -48,13 +47,11 @@ export default async function FeesPage({ searchParams }: FeesPageProps) {
   }));
 
   return (
-    <DashboardShell>
-      <FeesView
-        initialMonth={selectedMonth}
-        initialEntries={feeData.entries || []}
-        initialSummary={feeData.summary}
-        batches={batches}
-      />
-    </DashboardShell>
+    <FeesView
+      initialMonth={selectedMonth}
+      initialEntries={feeData.entries || []}
+      initialSummary={feeData.summary}
+      batches={batches}
+    />
   );
 }

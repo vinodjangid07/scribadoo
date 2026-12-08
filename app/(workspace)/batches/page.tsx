@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { BatchesView } from "@/components/batches/batches-view";
 import { BatchItem } from "@/types/dashboard";
 
@@ -32,9 +31,5 @@ export default async function BatchesPage() {
     student_count: b.batch_students?.[0]?.count || 0,
   }));
 
-  return (
-    <DashboardShell>
-      <BatchesView initialBatches={initialBatches} />
-    </DashboardShell>
-  );
+  return <BatchesView initialBatches={initialBatches} />;
 }

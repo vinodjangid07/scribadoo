@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Plus_Jakarta_Sans } from "next/font/google";
+import NextTopLoader from "nextjs-toploader";
 import { UserProvider } from "@/context/user-context";
 import { DashboardProvider } from "@/context/dashboard-context";
 import { ThemeProvider } from "@/components/shared/theme-provider";
@@ -99,6 +100,14 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <NextTopLoader
+            color="var(--primary)"
+            height={2}
+            showSpinner={false}
+            shadow={false}
+            showForHashAnchor={false}
+            zIndex={100}
+          />
           <UserProvider>
             <DashboardProvider>
               {children}

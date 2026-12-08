@@ -4,53 +4,40 @@ import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { PointerFillLink } from "./pointer-fill-link";
-import { KineticTallyField } from "./kinetic-tally-field";
+import { HeroRollCallPreview } from "./hero-roll-call-preview";
 
-const EDITORIAL_PILLARS = [
+const WORKFLOW_STEPS = [
   {
-    title: "Daily attendance",
-    copy: "Everyone starts marked present. Just tap the students who are absent or late, add a quick note if needed, and save.",
+    number: "01",
+    shortLabel: "Batches",
+    title: "Organize every batch and timing once",
+    detail:
+      "Store batch names, weekly class days, timings, and standard monthly fees once so your entire teaching week stays clear from one screen.",
   },
   {
-    title: "Monthly fee ledger",
-    copy: "Monthly dues are calculated automatically from each student's batch fees and custom sibling discounts—no manual totaling.",
+    number: "02",
+    shortLabel: "Roll call",
+    title: "Mark daily attendance in two taps",
+    detail:
+      "Every student starts marked present. Tap only the students who are absent or late, add a short note if needed, and save the session.",
   },
   {
-    title: "WhatsApp reminders",
-    copy: "Send pre-filled fee reminders or absence updates directly on WhatsApp with the student's name, month, and exact balance.",
+    number: "03",
+    shortLabel: "Fee ledger",
+    title: "Calculate monthly balances automatically",
+    detail:
+      "On the 1st of each month, student dues combine every batch they attend with any custom sibling fee or discount, separating paid, partial, and overdue accounts.",
+  },
+  {
+    number: "04",
+    shortLabel: "Parent updates",
+    title: "Send WhatsApp reminders and receipts directly",
+    detail:
+      "Open a pre-written WhatsApp message with the student name, billing month, and exact pending balance, or issue a numbered digital receipt right away.",
   },
 ];
 
-const MANIFESTO_TEXT =
-  "Teaching takes enough energy without spending your evenings flipping through paper registers, totaling half-paid fees by hand, or writing out reminder messages one parent at a time.";
-
-const MANIFESTO_WORDS = MANIFESTO_TEXT.split(" ");
-
-const TEACHING_BEATS = [
-  {
-    numeral: "6:59",
-    unit: "pm",
-    label: "Start of class",
-    title: "Take attendance before picking up the marker.",
-    body: "Every student in the batch starts marked present. Tap only the absentees, save the roll call, and optionally notify absent students' parents on WhatsApp.",
-  },
-  {
-    numeral: "01",
-    unit: "st",
-    label: "Start of the month",
-    title: "Monthly fee bills are ready automatically.",
-    body: "Scribadoo calculates each student's monthly fee across their enrolled batches, applies any custom sibling or scholarship fee, and separates paid from pending dues.",
-  },
-  {
-    numeral: "8:45",
-    unit: "pm",
-    label: "After the last batch",
-    title: "Follow up on pending fees without phone calls.",
-    body: "Open your pending dues list and tap Remind. WhatsApp opens with a polite, pre-written message containing the student's name, billing month, and exact balance due.",
-  },
-];
-
-const INDEX_ROWS = [
+const REGISTER_COMPARISON = [
   {
     task: "Daily attendance",
     paper: "Calling out every name from a notebook",
@@ -59,21 +46,21 @@ const INDEX_ROWS = [
   {
     task: "Monthly fee totals",
     paper: "Calculating batch fees and sibling discounts by hand",
-    scribadoo: "Auto-calculated on the 1st for active students",
+    scribadoo: "Computed automatically on the 1st for every student",
   },
   {
-    task: "Partial & pending dues",
-    paper: "Flipping back through pages to check who paid half",
-    scribadoo: "Instant ledger showing paid, partial, and overdue",
+    task: "Partial payments",
+    paper: "Flipping back through pages to check old balances",
+    scribadoo: "Live ledger separating paid, partial, and overdue dues",
   },
   {
     task: "Parent follow-ups",
-    paper: "Awkward phone calls or typing texts manually",
-    scribadoo: "One-tap WhatsApp draft with exact balance",
+    paper: "Saving phone numbers and writing texts one by one",
+    scribadoo: "One tap opens WhatsApp with the exact amount due",
   },
   {
     task: "Payment receipts",
-    paper: "Handwritten slips that easily get lost",
+    paper: "Handwritten paper slips that easily get misplaced",
     scribadoo: "Numbered digital receipt ready to share anytime",
   },
 ];
@@ -84,11 +71,9 @@ export function LandingMotionSections({
   isAuthenticated?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const pinnedStageRef = useRef<HTMLDivElement>(null);
-  const pinnedProgressRef = useRef<HTMLDivElement>(null);
-  const beatContentRef = useRef<HTMLDivElement>(null);
-  const [activeBeat, setActiveBeat] = useState(0);
-  const [activeIndexRow, setActiveIndexRow] = useState<number | null>(null);
+  const stepNumRef = useRef<HTMLSpanElement>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const [selectedRow, setSelectedRow] = useState<number | null>(null);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -99,79 +84,60 @@ export function LandingMotionSections({
 
     const ctx = gsap.context(() => {
       gsap.from(".hero-mask-line", {
-        yPercent: 110,
-        duration: 0.9,
-        stagger: 0.08,
+        yPercent: 105,
+        duration: 0.68,
+        stagger: 0.055,
         ease: "power4.out",
       });
 
       gsap.from(".hero-fade-in", {
-        y: 14,
+        y: 10,
         opacity: 0,
-        duration: 0.75,
-        delay: 0.2,
-        stagger: 0.07,
+        duration: 0.55,
+        delay: 0.1,
+        stagger: 0.05,
         ease: "power3.out",
       });
 
-      const wordEls = gsap.utils.toArray<HTMLElement>(".manifesto-word");
-      if (wordEls.length > 0) {
-        gsap.fromTo(
-          wordEls,
-          { opacity: 0.2 },
-          {
-            opacity: 1,
-            stagger: 0.04,
-            ease: "none",
-            scrollTrigger: {
-              trigger: ".manifesto-section",
-              start: "top 80%",
-              end: "bottom 55%",
-              scrub: 0.4,
-            },
-          }
-        );
-      }
-
-      const mm = gsap.matchMedia();
-      mm.add("(min-width: 1024px)", () => {
-        if (!pinnedStageRef.current) return;
-
-        ScrollTrigger.create({
-          trigger: pinnedStageRef.current,
-          start: "top 14%",
-          end: "+=140%",
-          pin: true,
-          scrub: 0.4,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            if (pinnedProgressRef.current) {
-              gsap.set(pinnedProgressRef.current, { scaleX: self.progress });
-            }
-            const idx = Math.min(
-              TEACHING_BEATS.length - 1,
-              Math.floor(self.progress * TEACHING_BEATS.length)
-            );
-            setActiveBeat((prev) => (prev !== idx ? idx : prev));
+      gsap.fromTo(
+        "[data-scroll-band='left']",
+        { xPercent: 0 },
+        {
+          xPercent: -6,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".contrast-band",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6,
           },
-        });
-      });
+        }
+      );
 
-      gsap.utils.toArray<HTMLElement>(".index-rule").forEach((rule) => {
-        gsap.fromTo(
-          rule,
-          { scaleX: 0 },
-          {
-            scaleX: 1,
-            ease: "none",
-            scrollTrigger: {
-              trigger: rule,
-              start: "top 92%",
-              end: "top 70%",
-              scrub: 0.35,
-            },
-          }
-        );
+      gsap.fromTo(
+        "[data-scroll-band='right']",
+        { xPercent: -6 },
+        {
+          xPercent: 1,
+          ease: "none",
+          scrollTrigger: {
+            trigger: ".contrast-band",
+            start: "top bottom",
+            end: "bottom top",
+            scrub: 0.6,
+          },
+        }
+      );
+
+      const stepEls = gsap.utils.toArray<HTMLElement>("[data-step-chapter]");
+      stepEls.forEach((el, idx) => {
+        ScrollTrigger.create({
+          trigger: el,
+          start: "top 54%",
+          end: "bottom 46%",
+          onEnter: () => setActiveStep(idx),
+          onEnterBack: () => setActiveStep(idx),
+        });
       });
     }, containerRef);
 
@@ -182,204 +148,176 @@ export function LandingMotionSections({
     if (
       typeof window === "undefined" ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !beatContentRef.current
+      !stepNumRef.current
     ) {
       return;
     }
     gsap.fromTo(
-      beatContentRef.current,
-      { y: 10, opacity: 0.4 },
-      { y: 0, opacity: 1, duration: 0.28, ease: "power3.out" }
+      stepNumRef.current,
+      { y: 12, opacity: 0.4 },
+      { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" }
     );
-  }, [activeBeat]);
+  }, [activeStep]);
 
-  const currentBeat = TEACHING_BEATS[activeBeat];
+  const jumpToStep = (idx: number) => {
+    setActiveStep(idx);
+    const target = document.querySelector<HTMLElement>(`[data-step-chapter="${idx}"]`);
+    if (target) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    }
+  };
+
+  const scrollToWorkflow = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    const target = document.getElementById("workflow");
+    if (target) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    }
+  };
 
   return (
     <div ref={containerRef} className="w-full flex flex-col">
-      <section className="flex flex-col gap-10 sm:gap-12 pt-4 sm:pt-8 pb-10 sm:pb-14">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between gap-8">
+      {/* Full-viewport 7:5 editorial hero */}
+      <section className="lg:min-h-[calc(100svh-84px)] flex items-center py-8 sm:py-14 lg:py-16">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          <div className="lg:col-span-7 flex flex-col justify-center gap-6 sm:gap-8">
             <h1
-              className="font-heading font-extrabold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.038em] leading-[0.95]"
-              style={{ fontSize: "clamp(2.85rem, 6.8vw, 6.25rem)" }}
+              className="font-heading font-extrabold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.04em] leading-[0.94] lg:-ml-[0.04em]"
+              style={{ fontSize: "clamp(3rem, 5.8vw, 5.5rem)" }}
             >
               <span className="block overflow-hidden pb-1.5">
-                <span className="block hero-mask-line">Manage batches,</span>
+                <span className="block hero-mask-line">Daily roll call</span>
               </span>
               <span className="block overflow-hidden pb-1.5">
-                <span className="block hero-mask-line">attendance, and</span>
+                <span className="block hero-mask-line">and monthly fees,</span>
               </span>
               <span className="block overflow-hidden pb-1.5 text-[#52525B] dark:text-[#A3A3A3]">
-                <span className="block hero-mask-line">monthly fees.</span>
+                <span className="block hero-mask-line">settled in seconds.</span>
               </span>
             </h1>
 
-            <div className="hero-fade-in flex flex-col gap-6 pt-2">
-              <p className="text-[#52525B] dark:text-[#A3A3A3] text-base sm:text-lg leading-relaxed max-w-2xl">
-                A digital register built for tuition teachers and coaching classes. Mark daily roll call in a few taps, track monthly fee payments automatically, and send polite WhatsApp reminders to parents.
-              </p>
+            <p className="hero-fade-in text-[#52525B] dark:text-[#A3A3A3] text-lg sm:text-xl leading-[1.56] max-w-xl">
+              Built for independent tuition teachers and coaching classes. Mark batch attendance in two taps, compute monthly fee dues automatically, and message parents directly on WhatsApp.
+            </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                {isAuthenticated ? (
-                  <>
-                    <PointerFillLink href="/batches" variant="primary">
-                      Open your batches
-                    </PointerFillLink>
-                    <PointerFillLink href="/students" variant="secondary">
-                      View student roster
-                    </PointerFillLink>
-                  </>
-                ) : (
-                  <>
-                    <PointerFillLink href="/login" variant="primary">
-                      Get started free
-                    </PointerFillLink>
-                    <PointerFillLink href="/login" variant="secondary">
-                      Sign in
-                    </PointerFillLink>
-                  </>
-                )}
-              </div>
+            <div className="hero-fade-in flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-6 pt-1">
+              {isAuthenticated ? (
+                <>
+                  <PointerFillLink href="/batches" variant="primary" size="lg" className="w-full sm:w-auto">
+                    Open your batches
+                  </PointerFillLink>
+                  <PointerFillLink href="/students" variant="secondary" size="lg" className="w-full sm:w-auto">
+                    View student roster
+                  </PointerFillLink>
+                </>
+              ) : (
+                <>
+                  <PointerFillLink href="/login" variant="primary" size="lg" className="w-full sm:w-auto">
+                    Create teacher account
+                  </PointerFillLink>
+                  <a
+                    href="#workflow"
+                    onClick={scrollToWorkflow}
+                    className="text-center sm:text-left text-base font-semibold text-[#18181B] dark:text-[#EDEDED] underline underline-offset-4 decoration-black/25 dark:decoration-white/25 hover:decoration-[#18181B] dark:hover:decoration-[#EDEDED] transition-colors py-2.5"
+                  >
+                    <span className="roll">
+                      <span>See how a class runs</span>
+                      <span aria-hidden="true">See how a class runs</span>
+                    </span>
+                  </a>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="hidden lg:block lg:col-span-5 hero-fade-in">
-            <KineticTallyField />
+          <div className="hidden lg:flex lg:col-span-5 hero-fade-in">
+            <HeroRollCallPreview />
           </div>
-        </div>
-
-        <div className="rounded-3xl bg-[#F4F4F0] dark:bg-[#1C1C1C] p-6 sm:p-10 grid grid-cols-1 md:grid-cols-3 gap-8 sm:gap-10">
-          {EDITORIAL_PILLARS.map((pillar) => (
-            <div key={pillar.title} className="flex flex-col gap-2.5">
-              <h2 className="font-heading text-xl sm:text-2xl font-bold text-[#18181B] dark:text-[#EDEDED] tracking-tight">
-                {pillar.title}
-              </h2>
-              <p className="text-base text-[#52525B] dark:text-[#A3A3A3] leading-relaxed">
-                {pillar.copy}
-              </p>
-            </div>
-          ))}
         </div>
       </section>
 
-      <section className="manifesto-section py-12 sm:py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          <p
-            className="lg:col-span-11 font-heading font-semibold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.025em] leading-[1.22]"
-            style={{ fontSize: "clamp(1.65rem, 3.6vw, 3.1rem)" }}
+      {/* Full-bleed inverted tonal shift with scroll-linked typographic motion */}
+      <section className="contrast-band bg-[#18181B] text-[#FBFBF9] dark:bg-[#1A1A1A] dark:text-[#EDEDED] -mx-6 sm:-mx-10 lg:-mx-14 xl:-mx-16 px-6 sm:px-10 lg:px-14 xl:px-16 py-20 sm:py-28 overflow-x-clip">
+        <div className="flex flex-col gap-3 select-none" aria-hidden="true">
+          <div
+            data-scroll-band="left"
+            className="font-heading font-extrabold tracking-[-0.03em] whitespace-nowrap will-change-transform"
+            style={{ fontSize: "clamp(2rem, 4.4vw, 4.25rem)" }}
           >
-            {MANIFESTO_WORDS.map((word, idx) => (
-              <span key={idx} className="manifesto-word inline-block mr-[0.26em]">
-                {word}
-              </span>
-            ))}
+            Two-tap roll call &nbsp;&nbsp; Monthly fee balances &nbsp;&nbsp; WhatsApp drafts
+          </div>
+          <div
+            data-scroll-band="right"
+            className="font-heading font-bold tracking-[-0.03em] text-[#A3A3A3] whitespace-nowrap will-change-transform"
+            style={{ fontSize: "clamp(2rem, 4.4vw, 4.25rem)" }}
+          >
+            Zero paper notebooks &nbsp;&nbsp; Sibling discounts &nbsp;&nbsp; Numbered receipts
+          </div>
+        </div>
+
+        <div className="mt-16 sm:mt-24 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
+          <h2 className="lg:col-span-4 font-heading text-2xl sm:text-3xl font-bold leading-snug tracking-tight">
+            Built for evening classes, not office spreadsheets.
+          </h2>
+          <p className="lg:col-span-8 text-xl sm:text-2xl leading-[1.52] text-[#D4D4D8] dark:text-[#B4B4B4] max-w-3xl">
+            Teaching takes enough energy without spending nights totaling half-paid fees across paper registers, hunting back for missed dates, or writing reminder messages to parents one by one after your final batch.
           </p>
         </div>
       </section>
 
-      <section className="py-10 sm:py-14">
-        <div
-          ref={pinnedStageRef}
-          className="hidden lg:flex flex-col justify-between min-h-[78vh] rounded-3xl bg-[#F4F4F0] dark:bg-[#1C1C1C] p-10 xl:p-14"
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between text-sm text-[#52525B] dark:text-[#A3A3A3]">
-              <span>A normal teaching day with Scribadoo</span>
-              <span className="font-mono font-medium text-[#18181B] dark:text-[#EDEDED]">
-                Step {activeBeat + 1} of {TEACHING_BEATS.length}
-              </span>
-            </div>
-            <div className="w-full h-px bg-black/[0.08] dark:bg-white/[0.1] relative overflow-hidden">
-              <div
-                ref={pinnedProgressRef}
-                className="absolute inset-0 bg-[#18181B] dark:bg-[#EDEDED] origin-left scale-x-0"
-              />
-            </div>
-          </div>
-
-          <div
-            ref={beatContentRef}
-            className="grid grid-cols-12 gap-12 items-center py-6 my-auto"
-          >
-            <div className="col-span-5 flex items-baseline gap-2">
+      {/* Borderless sticky workflow narrative */}
+      <section id="workflow" className="py-20 sm:py-32">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          <div className="hidden lg:flex lg:col-span-5 lg:sticky lg:top-28 flex-col gap-8">
+            <div className="overflow-hidden">
               <span
-                className="font-heading font-extrabold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.04em] leading-none font-mono"
-                style={{ fontSize: "clamp(6rem, 12vw, 10.5rem)" }}
+                ref={stepNumRef}
+                className="block font-heading font-extrabold tabular-nums text-[#18181B] dark:text-[#EDEDED] tracking-[-0.055em] leading-[0.86]"
+                style={{ fontSize: "clamp(7rem, 12.5vw, 11.5rem)" }}
               >
-                {currentBeat.numeral}
-              </span>
-              <span className="font-heading text-2xl font-bold text-[#52525B] dark:text-[#A3A3A3]">
-                {currentBeat.unit}
+                {WORKFLOW_STEPS[activeStep].number}
               </span>
             </div>
 
-            <div className="col-span-7 flex flex-col gap-5">
-              <span className="text-sm font-medium text-[#52525B] dark:text-[#A3A3A3]">
-                {currentBeat.label}
-              </span>
-              <h2 className="font-heading text-4xl xl:text-5xl font-bold text-[#18181B] dark:text-[#EDEDED] tracking-tight leading-[1.1]">
-                {currentBeat.title}
-              </h2>
-              <p className="text-lg text-[#52525B] dark:text-[#A3A3A3] leading-relaxed max-w-2xl">
-                {currentBeat.body}
-              </p>
-            </div>
+            <nav aria-label="Workflow steps" className="flex flex-col items-start gap-2.5">
+              {WORKFLOW_STEPS.map((step, i) => {
+                const isCurrent = activeStep === i;
+                return (
+                  <button
+                    key={step.number}
+                    type="button"
+                    onClick={() => jumpToStep(i)}
+                    className={`text-base transition-colors cursor-pointer py-1 ${
+                      isCurrent
+                        ? "font-bold text-[#18181B] dark:text-[#EDEDED]"
+                        : "font-medium text-[#52525B] dark:text-[#A3A3A3] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
+                    }`}
+                  >
+                    <span className="tabular-nums mr-3">{step.number}</span>
+                    <span>{step.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 pt-6 border-t border-black/[0.08] dark:border-white/[0.1]">
-            {TEACHING_BEATS.map((beat, i) => {
-              const isSelected = activeBeat === i;
-              return (
-                <button
-                  key={beat.numeral}
-                  type="button"
-                  onClick={() => setActiveBeat(i)}
-                  className={`text-left flex flex-col gap-1 py-2 transition-opacity cursor-pointer ${
-                    isSelected ? "opacity-100" : "opacity-45 hover:opacity-80"
-                  }`}
-                >
-                  <span className="font-mono text-sm font-semibold text-[#18181B] dark:text-[#EDEDED]">
-                    {beat.numeral} {beat.unit}
-                  </span>
-                  <span className="text-sm text-[#52525B] dark:text-[#A3A3A3] truncate">
-                    {beat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="lg:hidden flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#18181B] dark:text-[#EDEDED] tracking-tight">
-              A normal teaching day with Scribadoo.
-            </h2>
-            <p className="text-base text-[#52525B] dark:text-[#A3A3A3]">
-              Three daily tasks handled in one place.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            {TEACHING_BEATS.map((beat) => (
+          <div className="lg:col-span-7 flex flex-col gap-16 sm:gap-24 lg:gap-32">
+            {WORKFLOW_STEPS.map((step, idx) => (
               <article
-                key={beat.numeral}
-                className="p-6 rounded-2xl bg-[#F4F4F0] dark:bg-[#1C1C1C] flex flex-col gap-3"
+                key={step.number}
+                data-step-chapter={idx}
+                className="flex flex-col gap-4 max-w-2xl"
               >
-                <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-mono text-3xl font-extrabold text-[#18181B] dark:text-[#EDEDED]">
-                    {beat.numeral} {beat.unit}
-                  </span>
-                  <span className="text-sm text-[#52525B] dark:text-[#A3A3A3]">
-                    {beat.label}
-                  </span>
-                </div>
-                <h3 className="font-heading text-xl font-bold text-[#18181B] dark:text-[#EDEDED]">
-                  {beat.title}
-                </h3>
-                <p className="text-base text-[#52525B] dark:text-[#A3A3A3] leading-relaxed">
-                  {beat.body}
+                <span className="lg:hidden font-heading text-4xl font-extrabold tabular-nums text-[#52525B] dark:text-[#A3A3A3]">
+                  {step.number}
+                </span>
+                <h2 className="font-heading text-3xl sm:text-4xl font-bold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.03em] leading-[1.12]">
+                  {step.title}
+                </h2>
+                <p className="text-lg sm:text-xl text-[#52525B] dark:text-[#A3A3A3] leading-[1.6]">
+                  {step.detail}
                 </p>
               </article>
             ))}
@@ -387,93 +325,111 @@ export function LandingMotionSections({
         </div>
       </section>
 
-      <section className="py-12 sm:py-16 flex flex-col gap-8">
-        <div className="flex flex-col gap-2 max-w-2xl">
-          <h2 className="font-heading text-2xl sm:text-4xl text-[#18181B] dark:text-[#EDEDED] font-bold tracking-tight">
-            Why teachers switch from paper registers.
+      {/* Borderless tonal row comparison */}
+      <section className="py-12 sm:py-20 flex flex-col gap-10">
+        <div className="flex flex-col gap-3 max-w-2xl">
+          <h2 className="font-heading text-3xl sm:text-5xl text-[#18181B] dark:text-[#EDEDED] font-bold tracking-[-0.035em] leading-[1.05]">
+            Paper notebook vs. Scribadoo
           </h2>
-          <p className="text-[#52525B] dark:text-[#A3A3A3] text-base leading-relaxed">
-            Every feature replaces a slow, error-prone paper habit with a fast digital workflow.
+          <p className="text-lg text-[#52525B] dark:text-[#A3A3A3] leading-relaxed">
+            Keep the familiarity of a class register without manual totaling or lost payment slips.
           </p>
         </div>
 
-        <div className="w-full">
-          <div className="hidden md:grid md:grid-cols-12 gap-4 pb-3 text-sm font-semibold text-[#52525B] dark:text-[#A3A3A3]">
-            <div className="md:col-span-3">Routine task</div>
-            <div className="md:col-span-4">Paper notebook</div>
-            <div className="md:col-span-5 text-[#18181B] dark:text-[#EDEDED]">With Scribadoo</div>
-          </div>
-
-          <div className="flex flex-col">
-            {INDEX_ROWS.map((row, index) => {
-              const isActive = activeIndexRow === index;
-              return (
-                <div
-                  key={row.task}
-                  onMouseEnter={() => setActiveIndexRow(index)}
-                  onMouseLeave={() => setActiveIndexRow(null)}
-                  onClick={() => setActiveIndexRow(isActive ? null : index)}
-                  className={`relative py-5 sm:py-6 px-2 sm:px-3 -mx-2 sm:-mx-3 rounded-xl transition-colors duration-200 cursor-default ${
-                    isActive ? "bg-[#F4F4F0] dark:bg-[#1C1C1C]" : ""
-                  }`}
-                >
-                  <div
-                    className="index-rule absolute top-0 inset-x-2 sm:inset-x-3 h-px bg-black/[0.08] dark:bg-white/[0.1] origin-left"
-                    aria-hidden="true"
-                  />
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-baseline">
-                    <div
-                      className={`md:col-span-3 text-base font-semibold text-[#18181B] dark:text-[#EDEDED] transition-transform duration-200 ${
-                        isActive ? "md:translate-x-2" : ""
-                      }`}
-                    >
-                      {row.task}
-                    </div>
-                    <div className="md:col-span-4 text-sm sm:text-base text-[#52525B] dark:text-[#A3A3A3]">
-                      <span className="md:hidden font-medium">Paper: </span>
-                      {row.paper}
-                    </div>
-                    <div
-                      className={`md:col-span-5 text-sm sm:text-base font-medium text-[#18181B] dark:text-[#EDEDED] transition-transform duration-200 ${
-                        isActive ? "md:translate-x-1" : ""
-                      }`}
-                    >
-                      <span className="md:hidden font-semibold">Scribadoo: </span>
-                      {row.scribadoo}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+        <div className="md:hidden flex flex-col gap-3">
+          {REGISTER_COMPARISON.map((row, idx) => (
             <div
-              className="index-rule h-px w-full bg-black/[0.08] dark:bg-white/[0.1] origin-left"
-              aria-hidden="true"
-            />
-          </div>
+              key={row.task}
+              className={`p-5 rounded-2xl flex flex-col gap-2.5 ${
+                idx % 2 === 0
+                  ? "bg-[#F4F4F0] dark:bg-[#1A1A1A]"
+                  : "bg-transparent"
+              }`}
+            >
+              <div className="text-lg font-bold text-[#18181B] dark:text-[#EDEDED]">
+                {row.task}
+              </div>
+              <div className="text-base text-[#52525B] dark:text-[#A3A3A3]">
+                Paper: {row.paper}
+              </div>
+              <div className="text-base font-semibold text-[#18181B] dark:text-[#EDEDED]">
+                Scribadoo: {row.scribadoo}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden md:block w-full">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="text-base font-bold text-[#52525B] dark:text-[#A3A3A3]">
+                <th scope="col" className="py-4 px-5 lg:px-7 font-bold w-1/4">
+                  Routine
+                </th>
+                <th scope="col" className="py-4 px-5 lg:px-7 font-bold w-3/8">
+                  Paper notebook
+                </th>
+                <th scope="col" className="py-4 px-5 lg:px-7 font-bold text-[#18181B] dark:text-[#EDEDED] w-3/8">
+                  With Scribadoo
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {REGISTER_COMPARISON.map((row, idx) => {
+                const isHighlighted = selectedRow === idx;
+                return (
+                  <tr
+                    key={row.task}
+                    onMouseEnter={() => setSelectedRow(idx)}
+                    onMouseLeave={() => setSelectedRow(null)}
+                    onClick={() => setSelectedRow(isHighlighted ? null : idx)}
+                    className={`transition-colors duration-200 ${
+                      isHighlighted
+                        ? "bg-[#EAEAE6] dark:bg-[#242424]"
+                        : idx % 2 === 0
+                        ? "bg-[#F4F4F0] dark:bg-[#1A1A1A]"
+                        : "bg-transparent"
+                    }`}
+                  >
+                    <td className="py-6 px-5 lg:px-7 text-lg font-bold text-[#18181B] dark:text-[#EDEDED] rounded-l-2xl">
+                      {row.task}
+                    </td>
+                    <td className="py-6 px-5 lg:px-7 text-lg text-[#52525B] dark:text-[#A3A3A3]">
+                      {row.paper}
+                    </td>
+                    <td className="py-6 px-5 lg:px-7 text-lg font-semibold text-[#18181B] dark:text-[#EDEDED] rounded-r-2xl">
+                      {row.scribadoo}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </section>
 
-      <section className="py-12 sm:py-16 flex flex-col lg:flex-row items-start lg:items-end justify-between gap-8">
-        <div className="flex flex-col gap-3 max-w-2xl">
+      {/* Architectural finale */}
+      <section className="py-20 sm:py-28 flex flex-col lg:flex-row items-start lg:items-end justify-between gap-10">
+        <div className="flex flex-col gap-4 max-w-3xl">
           <h2
-            className="font-heading font-extrabold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.03em] leading-[1.04]"
-            style={{ fontSize: "clamp(2.25rem, 5vw, 4.5rem)" }}
+            className="font-heading font-extrabold text-[#18181B] dark:text-[#EDEDED] tracking-[-0.04em] leading-[0.95]"
+            style={{ fontSize: "clamp(2.75rem, 6.2vw, 5.75rem)" }}
           >
-            Ready to organize your classes?
+            Put the paper register away tonight.
           </h2>
-          <p className="text-[#52525B] dark:text-[#A3A3A3] text-base sm:text-lg leading-relaxed">
-            Create your free teacher account, add your first batch, and manage attendance and fees in one place.
+          <p className="text-lg sm:text-xl text-[#52525B] dark:text-[#A3A3A3] leading-relaxed max-w-xl">
+            Add your first batch in two minutes. Your roster, attendance logs, and monthly fee records stay private to your workspace.
           </p>
         </div>
 
         <div className="shrink-0">
           {isAuthenticated ? (
-            <PointerFillLink href="/batches" variant="primary">
+            <PointerFillLink href="/batches" variant="primary" size="lg">
               Open your batches
             </PointerFillLink>
           ) : (
-            <PointerFillLink href="/login" variant="primary">
-              Get started free
+            <PointerFillLink href="/login" variant="primary" size="lg">
+              Add your first batch
             </PointerFillLink>
           )}
         </div>

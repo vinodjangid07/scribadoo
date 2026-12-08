@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTopLoader } from "nextjs-toploader";
 import { StudentItem, StudentModal } from "./student-modal";
 import {
   BatchItem,
@@ -60,6 +61,7 @@ export function StudentProfileView({
   initialFeeHistory = null,
 }: StudentProfileViewProps) {
   const router = useRouter();
+  const loader = useTopLoader();
   const { profile } = useUser();
   const { refreshData, removeStudentLocal } = useDashboard();
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -129,6 +131,7 @@ export function StudentProfileView({
       if (res.success) {
         removeStudentLocal(student.id);
         await refreshData();
+        loader.start();
         router.push("/students");
       } else if (res.error) {
         setDeleteError(res.error);

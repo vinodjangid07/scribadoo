@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useCallback, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTopLoader } from "nextjs-toploader";
 import { StudentFeeEntry, MonthlyFeeSummary, PaymentMethod } from "@/types/fees";
 import { RecordPaymentModal } from "./record-payment-modal";
 import { BulkPaymentModal } from "./bulk-payment-modal";
@@ -77,6 +78,7 @@ export function FeesView({
   batches = [],
 }: FeesViewProps) {
   const router = useRouter();
+  const loader = useTopLoader();
   const [isPending, startTransition] = useTransition();
   const { profile, user } = useUser();
   const teacherName = profile?.fullName || user?.email?.split("@")[0] || "Teacher";
@@ -112,6 +114,7 @@ export function FeesView({
   const navigateToMonth = (month: string) => {
     setSelectedMonth(month);
     setSelectedStudentIds(new Set());
+    loader.start();
     startTransition(() => {
       router.push(`/fees?month=${month}`, { scroll: false });
     });

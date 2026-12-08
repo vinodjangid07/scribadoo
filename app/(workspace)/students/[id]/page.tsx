@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { StudentProfileView } from "@/components/students/student-profile-view";
 import { getStudentAttendanceHistory } from "@/app/actions/attendance";
 import { getStudentFeeHistory } from "@/app/actions/fees";
@@ -101,13 +100,11 @@ export default async function StudentDetailPage({
   const feeHistoryRes = await getStudentFeeHistory(id);
 
   return (
-    <DashboardShell>
-      <StudentProfileView
-        student={student}
-        batches={batches}
-        initialAttendanceSummary={initialAttendanceSummary}
-        initialFeeHistory={feeHistoryRes}
-      />
-    </DashboardShell>
+    <StudentProfileView
+      student={student}
+      batches={batches}
+      initialAttendanceSummary={initialAttendanceSummary}
+      initialFeeHistory={feeHistoryRes}
+    />
   );
 }

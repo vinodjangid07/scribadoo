@@ -1,6 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { AttendanceView } from "@/components/attendance/attendance-view";
 import { getBatchAttendance } from "@/app/actions/attendance";
 import type { BatchItem, BatchAttendanceEntry } from "@/types/dashboard";
@@ -64,14 +63,12 @@ export default async function AttendancePage({ searchParams }: AttendancePagePro
   }
 
   return (
-    <DashboardShell>
-      <AttendanceView
-        initialBatches={batches}
-        initialBatchId={initialBatchId}
-        initialDate={initialDate}
-        initialEntries={initialEntries}
-        initialIsRecorded={initialIsRecorded}
-      />
-    </DashboardShell>
+    <AttendanceView
+      initialBatches={batches}
+      initialBatchId={initialBatchId}
+      initialDate={initialDate}
+      initialEntries={initialEntries}
+      initialIsRecorded={initialIsRecorded}
+    />
   );
 }
