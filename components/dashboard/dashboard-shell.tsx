@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { Suspense, useState, useEffect, useMemo, useRef } from "react";
 import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -46,8 +46,99 @@ function NavPendingIndicator({ variant }: { variant: "sidebar" | "mobile" }) {
   );
 }
 
-export function DashboardShell({ children }: { children: React.ReactNode }) {
+const WORKSPACE_NAV_ITEMS = [
+  { href: "/dashboard", sidebarLabel: "Dashboard", mobileLabel: "Dashboard", icon: LayoutDashboard, emphasized: false },
+  { href: "/batches", sidebarLabel: "Batches", mobileLabel: "Batches", icon: BookOpen, emphasized: false },
+  { href: "/attendance", sidebarLabel: "Attendance", mobileLabel: "Roll Call", icon: CheckSquare, emphasized: true },
+  { href: "/students", sidebarLabel: "Students", mobileLabel: "Students", icon: Users, emphasized: false },
+  { href: "/fees", sidebarLabel: "Fees", mobileLabel: "Fees", icon: CreditCard, emphasized: false },
+] as const;
+
+function SidebarNavItems({
+  onSelect,
+  resolvedPathname,
+}: {
+  onSelect: () => void;
+  resolvedPathname: string;
+}) {
+  return (
+    <nav className="p-2 md:p-2 lg:p-3 flex flex-col gap-1">
+      {WORKSPACE_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active =
+          item.href === "/dashboard"
+            ? resolvedPathname === "/dashboard" || resolvedPathname.startsWith("/dashboard")
+            : resolvedPathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onSelect}
+            title={item.sidebarLabel}
+            className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
+              active
+                ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
+                : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
+            }`}
+          >
+            <Icon className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
+            <span className="md:hidden lg:inline">{item.sidebarLabel}</span>
+            <NavPendingIndicator variant="sidebar" />
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SidebarNav({ onSelect }: { onSelect: () => void }) {
   const pathname = usePathname();
+  return <SidebarNavItems onSelect={onSelect} resolvedPathname={pathname} />;
+}
+
+function MobileNavItems({ resolvedPathname }: { resolvedPathname: string }) {
+  return (
+    <nav
+      aria-label="Mobile Navigation"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFFFF]/95 dark:bg-[#1C1C1C]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.12] px-1.5 py-1 flex items-center justify-around shadow-lg"
+    >
+      {WORKSPACE_NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active =
+          item.href === "/dashboard"
+            ? resolvedPathname === "/dashboard" || resolvedPathname.startsWith("/dashboard")
+            : resolvedPathname.startsWith(item.href);
+        const activeBoxClass = item.emphasized
+          ? "bg-[#18181B] dark:bg-[#EDEDED] text-[#FBFBF9] dark:text-[#121212]"
+          : "bg-[#F4F4F0] dark:bg-[#262626]";
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`relative flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
+              active
+                ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
+                : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
+            }`}
+          >
+            <NavPendingIndicator variant="mobile" />
+            <div className={`p-1 rounded-lg ${active ? activeBoxClass : ""}`}>
+              <Icon className="w-4 h-4" />
+            </div>
+            <span className="text-[10px] tracking-tight mt-0.5">{item.mobileLabel}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function MobileNav() {
+  const pathname = usePathname();
+  return <MobileNavItems resolvedPathname={pathname} />;
+}
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const loader = useTopLoader();
   const { user, profile, signOut } = useUser();
@@ -71,12 +162,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       .slice(0, 2) || "TT";
     return { fullName: name, email: mail, initials: inits };
   }, [profile, user]);
-
-  const isDashboard = pathname === "/dashboard" || pathname.startsWith("/dashboard");
-  const isBatches = pathname.startsWith("/batches");
-  const isStudents = pathname.startsWith("/students");
-  const isAttendance = pathname.startsWith("/attendance");
-  const isFees = pathname.startsWith("/fees");
 
   const closeSearch = () => {
     setSearchOpen(false);
@@ -192,34 +277,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          <nav className="p-2 md:p-2 lg:p-3 flex flex-col gap-1">
-            {[
-              { href: "/dashboard", label: "Dashboard", active: isDashboard, icon: LayoutDashboard },
-              { href: "/batches", label: "Batches", active: isBatches, icon: BookOpen },
-              { href: "/attendance", label: "Attendance", active: isAttendance, icon: CheckSquare },
-              { href: "/students", label: "Students", active: isStudents, icon: Users },
-              { href: "/fees", label: "Fees", active: isFees, icon: CreditCard },
-            ].map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  title={item.label}
-                  className={`flex items-center md:justify-center lg:justify-start gap-2.5 px-3 py-2 md:px-0 md:py-2.5 lg:px-3 lg:py-2 rounded-xl text-sm font-medium transition-colors ${
-                    item.active
-                      ? "bg-[#F4F4F0] dark:bg-[#262626] text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                      : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED] hover:bg-[#F4F4F0]/60 dark:hover:bg-[#262626]/60"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 md:w-5 md:h-5 lg:w-4 lg:h-4 shrink-0" />
-                  <span className="md:hidden lg:inline">{item.label}</span>
-                  <NavPendingIndicator variant="sidebar" />
-                </Link>
-              );
-            })}
-          </nav>
+          <Suspense fallback={<SidebarNavItems onSelect={() => setMobileMenuOpen(false)} resolvedPathname="" />}>
+            <SidebarNav onSelect={() => setMobileMenuOpen(false)} />
+          </Suspense>
         </div>
       </aside>
 
@@ -333,40 +393,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile bottom navigation */}
-      <nav
-        aria-label="Mobile Navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFFFF]/95 dark:bg-[#1C1C1C]/95 backdrop-blur-md border-t border-black/[0.08] dark:border-white/[0.12] px-1.5 py-1 flex items-center justify-around shadow-lg"
-      >
-        {[
-          { href: "/dashboard", label: "Dashboard", active: isDashboard, icon: LayoutDashboard, emphasized: false },
-          { href: "/batches", label: "Batches", active: isBatches, icon: BookOpen, emphasized: false },
-          { href: "/attendance", label: "Roll Call", active: isAttendance, icon: CheckSquare, emphasized: true },
-          { href: "/students", label: "Students", active: isStudents, icon: Users, emphasized: false },
-          { href: "/fees", label: "Fees", active: isFees, icon: CreditCard, emphasized: false },
-        ].map((item) => {
-          const Icon = item.icon;
-          const activeBoxClass = item.emphasized
-            ? "bg-[#18181B] dark:bg-[#EDEDED] text-[#FBFBF9] dark:text-[#121212]"
-            : "bg-[#F4F4F0] dark:bg-[#262626]";
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`relative flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-colors ${
-                item.active
-                  ? "text-[#18181B] dark:text-[#EDEDED] font-semibold"
-                  : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
-              }`}
-            >
-              <NavPendingIndicator variant="mobile" />
-              <div className={`p-1 rounded-lg ${item.active ? activeBoxClass : ""}`}>
-                <Icon className="w-4 h-4" />
-              </div>
-              <span className="text-[10px] tracking-tight mt-0.5">{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <Suspense fallback={<MobileNavItems resolvedPathname="" />}>
+        <MobileNav />
+      </Suspense>
 
       {/* Quick search modal (Cmd+K) */}
       {searchOpen && (

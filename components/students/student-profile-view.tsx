@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTopLoader } from "nextjs-toploader";
 import { StudentItem, StudentModal } from "./student-modal";
 import {
@@ -61,6 +62,7 @@ export function StudentProfileView({
   initialFeeHistory = null,
 }: StudentProfileViewProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const loader = useTopLoader();
   const { profile } = useUser();
   const { refreshData, removeStudentLocal } = useDashboard();
@@ -95,20 +97,8 @@ export function StudentProfileView({
     }, 0);
   }, [student.enrollments]);
 
-  const [attendanceSummary, setAttendanceSummary] = useState<StudentAttendanceSummary | null>(
-    initialAttendanceSummary
-  );
-  const [feeHistory, setFeeHistory] = useState<StudentFeeHistory | null>(
-    initialFeeHistory
-  );
-
-  useEffect(() => {
-    setAttendanceSummary(initialAttendanceSummary);
-  }, [initialAttendanceSummary, student.id]);
-
-  useEffect(() => {
-    setFeeHistory(initialFeeHistory);
-  }, [initialFeeHistory, student.id]);
+  const attendanceSummary = initialAttendanceSummary;
+  const feeHistory = initialFeeHistory;
 
   const handleToggleArchive = useCallback(async () => {
     setIsArchiving(true);
@@ -116,12 +106,12 @@ export function StudentProfileView({
       const res = await toggleArchiveStudent(student.id, !student.is_archived);
       if (res.success) {
         await refreshData();
-        router.refresh();
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
       }
     } finally {
       setIsArchiving(false);
     }
-  }, [student.id, student.is_archived, refreshData, router]);
+  }, [student.id, student.is_archived, refreshData, queryClient]);
 
   const handleDelete = useCallback(async () => {
     setIsDeleting(true);
@@ -131,6 +121,7 @@ export function StudentProfileView({
       if (res.success) {
         removeStudentLocal(student.id);
         await refreshData();
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
         loader.start();
         router.push("/students");
       } else if (res.error) {
@@ -141,7 +132,7 @@ export function StudentProfileView({
       setDeleteError(err instanceof Error ? err.message : "Failed to delete student");
       setIsDeleting(false);
     }
-  }, [student.id, removeStudentLocal, refreshData, router]);
+  }, [student.id, removeStudentLocal, refreshData, queryClient, loader, router]);
 
   const handleOpenModal = useCallback(() => {
     setIsModalOpen(true);

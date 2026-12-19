@@ -1,17 +1,10 @@
-import { createClient } from "@/utils/supabase/server";
-import { redirect } from "next/navigation";
+"use client";
+
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { AttendanceView } from "@/components/attendance/attendance-view";
-import { getBatchAttendance } from "@/app/actions/attendance";
-import type { BatchItem, BatchAttendanceEntry } from "@/types/dashboard";
-
-export const instant = false;
-
-interface AttendancePageProps {
-  searchParams: Promise<{
-    batchId?: string;
-    date?: string;
-  }>;
-}
+import { WorkspaceTableSkeleton } from "@/components/shared/workspace-skeletons";
+import { useDashboard } from "@/context/dashboard-context";
 
 function getTodayString() {
   const d = new Date();
@@ -21,54 +14,46 @@ function getTodayString() {
   return `${year}-${month}-${day}`;
 }
 
-export default async function AttendancePage({ searchParams }: AttendancePageProps) {
-  const params = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+function AttendancePageContent() {
+  const searchParams = useSearchParams();
+  const { batches, isLoaded } = useDashboard();
 
-  if (!user) {
-    redirect("/login");
+  if (!isLoaded) {
+    return (
+      <WorkspaceTableSkeleton
+        label="Loading attendance"
+        kpiCount={3}
+        rowCount={7}
+        withFilterBar
+      />
+    );
   }
 
-  const { data: batchesData } = await supabase
-    .from("batches")
-    .select("*, batch_students(count)")
-    .order("name", { ascending: true });
-
-  const batches: BatchItem[] = (batchesData || []).map((b) => ({
-    id: b.id,
-    name: b.name,
-    subject: b.subject,
-    days: b.days,
-    start_time: b.start_time,
-    end_time: b.end_time,
-    default_monthly_fee: Number(b.default_monthly_fee),
-    student_count: b.batch_students?.[0]?.count || 0,
-  }));
-
-  const initialBatchId = params?.batchId || batches[0]?.id || "";
-  const initialDate = params?.date || getTodayString();
-
-  let initialEntries: BatchAttendanceEntry[] = [];
-  let initialIsRecorded = false;
-
-  if (initialBatchId) {
-    const res = await getBatchAttendance(initialBatchId, initialDate);
-    if (res?.entries) {
-      initialEntries = res.entries;
-      initialIsRecorded = res.isRecorded;
-    }
-  }
+  const batchId = searchParams.get("batchId") || batches[0]?.id || "";
+  const date = searchParams.get("date") || getTodayString();
 
   return (
     <AttendanceView
       initialBatches={batches}
-      initialBatchId={initialBatchId}
-      initialDate={initialDate}
-      initialEntries={initialEntries}
-      initialIsRecorded={initialIsRecorded}
+      initialBatchId={batchId}
+      initialDate={date}
     />
+  );
+}
+
+export default function AttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <WorkspaceTableSkeleton
+          label="Loading attendance"
+          kpiCount={3}
+          rowCount={7}
+          withFilterBar
+        />
+      }
+    >
+      <AttendancePageContent />
+    </Suspense>
   );
 }

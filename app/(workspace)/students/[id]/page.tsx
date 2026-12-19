@@ -1,110 +1,55 @@
-import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/utils/supabase/server";
+"use client";
+
+import { Suspense } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { StudentProfileView } from "@/components/students/student-profile-view";
-import { getStudentAttendanceHistory } from "@/app/actions/attendance";
-import { getStudentFeeHistory } from "@/app/actions/fees";
-import { BatchItem, StudentItem } from "@/types/dashboard";
+import { StudentProfileSkeleton } from "@/components/shared/workspace-skeletons";
+import { useDashboard } from "@/context/dashboard-context";
+import { useStudentProfileQuery } from "@/lib/queries";
 
-export const instant = false;
+function StudentDetailContent() {
+  const params = useParams<{ id: string }>();
+  const studentId = params?.id || "";
+  const { batches, isLoaded } = useDashboard();
+  const { data, isLoading, error } = useStudentProfileQuery(studentId);
 
-interface StudentDetailPageProps {
-  params: Promise<{
-    id: string;
-  }>;
-}
-
-export default async function StudentDetailPage({
-  params,
-}: StudentDetailPageProps) {
-  const { id } = await params;
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
+  if ((isLoading && !data) || !isLoaded) {
+    return <StudentProfileSkeleton />;
   }
 
-  const { data: s, error } = await supabase
-    .from("students")
-    .select(`
-      id,
-      full_name,
-      grade,
-      parent_name,
-      parent_phone,
-      joined_date,
-      notes,
-      is_archived,
-      batch_students (
-        batch_id,
-        custom_fee,
-        batches (
-          id,
-          name,
-          default_monthly_fee
-        )
-      )
-    `)
-    .eq("id", id)
-    .eq("teacher_id", user.id)
-    .single();
-
-  if (error || !s) {
-    notFound();
+  if (error || !data) {
+    return (
+      <div className="p-10 text-center flex flex-col items-center gap-3">
+        <p className="text-sm font-medium text-[#18181B] dark:text-[#EDEDED]">
+          {error?.message || "Student not found."}
+        </p>
+        <Link
+          href="/students"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#52525B] dark:text-[#A3A3A3] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to students</span>
+        </Link>
+      </div>
+    );
   }
-
-  const { data: batchesData } = await supabase
-    .from("batches")
-    .select("*")
-    .order("name", { ascending: true });
-
-  const batches: BatchItem[] = (batchesData || []).map((b) => ({
-    id: b.id,
-    name: b.name,
-    subject: b.subject,
-    days: b.days,
-    start_time: b.start_time,
-    end_time: b.end_time,
-    default_monthly_fee: Number(b.default_monthly_fee),
-  }));
-
-  const student: StudentItem = {
-    id: s.id,
-    full_name: s.full_name,
-    grade: s.grade,
-    parent_name: s.parent_name,
-    parent_phone: s.parent_phone,
-    joined_date: s.joined_date,
-    notes: s.notes,
-    is_archived: s.is_archived,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    enrollments: (s.batch_students || []).map((bs: any) => ({
-      batch_id: bs.batch_id,
-      custom_fee: bs.custom_fee !== null ? Number(bs.custom_fee) : null,
-      batch: bs.batches
-        ? {
-            id: bs.batches.id,
-            name: bs.batches.name,
-            default_monthly_fee: Number(bs.batches.default_monthly_fee),
-          }
-        : undefined,
-    })),
-  };
-
-  const attendanceRes = await getStudentAttendanceHistory(id);
-  const initialAttendanceSummary = attendanceRes?.summary || null;
-
-  const feeHistoryRes = await getStudentFeeHistory(id);
 
   return (
     <StudentProfileView
-      student={student}
+      student={data.student}
       batches={batches}
-      initialAttendanceSummary={initialAttendanceSummary}
-      initialFeeHistory={feeHistoryRes}
+      initialAttendanceSummary={data.attendanceSummary}
+      initialFeeHistory={data.feeHistory}
     />
+  );
+}
+
+export default function StudentDetailPage() {
+  return (
+    <Suspense fallback={<StudentProfileSkeleton />}>
+      <StudentDetailContent />
+    </Suspense>
   );
 }

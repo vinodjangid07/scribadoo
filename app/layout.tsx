@@ -4,6 +4,7 @@ import NextTopLoader from "nextjs-toploader";
 import { UserProvider } from "@/context/user-context";
 import { DashboardProvider } from "@/context/dashboard-context";
 import { ThemeProvider } from "@/components/shared/theme-provider";
+import { QueryProvider } from "@/components/shared/query-provider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -108,11 +109,13 @@ export default function RootLayout({
             showForHashAnchor={false}
             zIndex={100}
           />
-          <UserProvider>
-            <DashboardProvider>
-              {children}
-            </DashboardProvider>
-          </UserProvider>
+          <QueryProvider>
+            <UserProvider>
+              <DashboardProvider>
+                {children}
+              </DashboardProvider>
+            </UserProvider>
+          </QueryProvider>
         </ThemeProvider>
       </body>
     </html>

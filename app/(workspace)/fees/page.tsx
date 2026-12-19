@@ -1,15 +1,10 @@
-import { createClient } from "@/utils/supabase/server";
-import { redirect } from "next/navigation";
+"use client";
+
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { FeesView } from "@/components/fees/fees-view";
-import { getMonthlyFees } from "@/app/actions/fees";
-
-export const instant = false;
-
-interface FeesPageProps {
-  searchParams: Promise<{
-    month?: string;
-  }>;
-}
+import { WorkspaceTableSkeleton } from "@/components/shared/workspace-skeletons";
+import { useDashboard } from "@/context/dashboard-context";
 
 function getCurrentMonthString() {
   const d = new Date();
@@ -18,40 +13,39 @@ function getCurrentMonthString() {
   return `${year}-${month}`;
 }
 
-export default async function FeesPage({ searchParams }: FeesPageProps) {
-  const params = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+function FeesPageContent() {
+  const searchParams = useSearchParams();
+  const { batches, isLoaded } = useDashboard();
 
-  if (!user) {
-    redirect("/login");
+  if (!isLoaded) {
+    return (
+      <WorkspaceTableSkeleton
+        label="Loading fees"
+        kpiCount={4}
+        rowCount={7}
+        withFilterBar
+      />
+    );
   }
 
-  const selectedMonth = params?.month || getCurrentMonthString();
+  const selectedMonth = searchParams.get("month") || getCurrentMonthString();
 
-  const [feeData, batchesRes] = await Promise.all([
-    getMonthlyFees(selectedMonth),
-    supabase
-      .from("batches")
-      .select("id, name, subject, default_monthly_fee")
-      .order("name", { ascending: true }),
-  ]);
+  return <FeesView initialMonth={selectedMonth} batches={batches} />;
+}
 
-  const batches = (batchesRes.data || []).map((b) => ({
-    id: b.id,
-    name: b.name,
-    subject: b.subject,
-    default_monthly_fee: Number(b.default_monthly_fee),
-  }));
-
+export default function FeesPage() {
   return (
-    <FeesView
-      initialMonth={selectedMonth}
-      initialEntries={feeData.entries || []}
-      initialSummary={feeData.summary}
-      batches={batches}
-    />
+    <Suspense
+      fallback={
+        <WorkspaceTableSkeleton
+          label="Loading fees"
+          kpiCount={4}
+          rowCount={7}
+          withFilterBar
+        />
+      }
+    >
+      <FeesPageContent />
+    </Suspense>
   );
 }

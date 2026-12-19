@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { useTopLoader } from "nextjs-toploader";
+import React, { useState, useMemo } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys, useBatchAttendanceQuery } from "@/lib/queries";
 import { BatchItem, AttendanceStatus, BatchAttendanceEntry } from "@/types/dashboard";
 import { saveBatchAttendance } from "@/app/actions/attendance";
 import { ViewModeToggle } from "@/components/shared/view-mode-toggle";
@@ -56,12 +56,8 @@ export function AttendanceView({
   initialBatches = [],
   initialBatchId = "",
   initialDate = "",
-  initialEntries = [],
-  initialIsRecorded = false,
 }: AttendanceViewProps) {
-  const router = useRouter();
-  const loader = useTopLoader();
-  const [isPending, startTransition] = useTransition();
+  const queryClient = useQueryClient();
 
   const [selectedDate, setSelectedDate] = useState<string>(
     initialDate || getTodayString()
@@ -72,33 +68,42 @@ export function AttendanceView({
 
   const [viewMode, setViewMode] = useState<"cards" | "table">("table");
   const [searchQuery, setSearchQuery] = useState("");
-
-  const [entries, setEntries] = useState<BatchAttendanceEntry[]>(initialEntries);
-  const [originalEntries, setOriginalEntries] = useState<BatchAttendanceEntry[]>(initialEntries);
-  const [isRecorded, setIsRecorded] = useState(initialIsRecorded);
+  const [editsMap, setEditsMap] = useState<
+    Record<string, { status: AttendanceStatus; note: string | null }>
+  >({});
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [editingNoteStudentId, setEditingNoteStudentId] = useState<string | null>(null);
 
-  useEffect(() => {
-    setSelectedDate(initialDate || getTodayString());
-    setSelectedBatchId(initialBatchId || initialBatches[0]?.id || "");
-    setEntries(initialEntries);
-    setOriginalEntries(initialEntries);
-    setIsRecorded(initialIsRecorded);
-    setHasUnsavedChanges(false);
-  }, [initialBatchId, initialDate, initialEntries, initialIsRecorded, initialBatches]);
+  const activeBatchId = selectedBatchId || initialBatches[0]?.id || "";
+  const { data, isLoading: isRosterLoading } = useBatchAttendanceQuery(
+    activeBatchId,
+    selectedDate
+  );
+
+  const baseEntries = useMemo(() => data?.entries ?? [], [data]);
+  const isRecorded = data?.isRecorded ?? false;
+  const hasUnsavedChanges = Object.keys(editsMap).length > 0;
+
+  const entries = useMemo(() => {
+    if (!hasUnsavedChanges) return baseEntries;
+    return baseEntries.map((entry) => {
+      const patch = editsMap[entry.student_id];
+      return patch ? { ...entry, status: patch.status, note: patch.note } : entry;
+    });
+  }, [baseEntries, editsMap, hasUnsavedChanges]);
 
   const navigateTo = (batchId: string, date: string) => {
-    loader.start();
-    startTransition(() => {
-      router.push(`/attendance?batchId=${batchId}&date=${date}`, { scroll: false });
-    });
+    setEditsMap({});
+    setSaveSuccess(false);
+    setEditingNoteStudentId(null);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/attendance?batchId=${batchId}&date=${date}`);
+    }
   };
 
   const handleSelectBatch = (batchId: string) => {
-    if (batchId === selectedBatchId) return;
+    if (batchId === activeBatchId) return;
     if (hasUnsavedChanges) {
       const confirmDiscard = window.confirm(
         "You have unsaved changes in roll call. Discard changes and switch batch?"
@@ -125,7 +130,7 @@ export function AttendanceView({
       const newDay = String(date.getDate()).padStart(2, "0");
       const nextDate = `${newYear}-${newMonth}-${newDay}`;
       setSelectedDate(nextDate);
-      navigateTo(selectedBatchId, nextDate);
+      navigateTo(activeBatchId, nextDate);
     } catch {
       // Date parse error
     }
@@ -140,7 +145,7 @@ export function AttendanceView({
     }
     const today = getTodayString();
     setSelectedDate(today);
-    navigateTo(selectedBatchId, today);
+    navigateTo(activeBatchId, today);
   };
 
   const selectedDayOfWeek = useMemo(() => {
@@ -154,28 +159,38 @@ export function AttendanceView({
   }, [selectedDate]);
 
   const handleSetStatus = (studentId: string, status: AttendanceStatus) => {
-    setEntries((prev) =>
-      prev.map((e) => (e.student_id === studentId ? { ...e, status } : e))
-    );
+    const base = baseEntries.find((e) => e.student_id === studentId);
+    setEditsMap((prev) => ({
+      ...prev,
+      [studentId]: {
+        status,
+        note: prev[studentId]?.note ?? base?.note ?? null,
+      },
+    }));
     setSaveSuccess(false);
-    setHasUnsavedChanges(true);
   };
 
   const handleMarkAll = (status: AttendanceStatus) => {
-    setEntries((prev) => prev.map((e) => ({ ...e, status })));
+    const nextEdits: Record<string, { status: AttendanceStatus; note: string | null }> = {};
+    for (const entry of baseEntries) {
+      nextEdits[entry.student_id] = {
+        status,
+        note: editsMap[entry.student_id]?.note ?? entry.note ?? null,
+      };
+    }
+    setEditsMap(nextEdits);
     setSaveSuccess(false);
-    setHasUnsavedChanges(true);
   };
 
   const handleSave = async () => {
-    if (!selectedBatchId || entries.length === 0) return;
+    if (!activeBatchId || entries.length === 0) return;
 
     setIsSaving(true);
     setSaveSuccess(false);
 
     try {
       const res = await saveBatchAttendance({
-        batchId: selectedBatchId,
+        batchId: activeBatchId,
         date: selectedDate,
         entries: entries.map((e) => ({
           studentId: e.student_id,
@@ -185,11 +200,13 @@ export function AttendanceView({
       });
 
       if (res.success) {
-        setIsRecorded(true);
+        queryClient.setQueryData(queryKeys.attendance(activeBatchId, selectedDate), {
+          entries,
+          isRecorded: true,
+        });
+        setEditsMap({});
         setSaveSuccess(true);
-        setHasUnsavedChanges(false);
-        setOriginalEntries(entries);
-        router.refresh();
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
         setTimeout(() => setSaveSuccess(false), 3500);
       } else if (res.error) {
         alert(res.error);
@@ -200,18 +217,19 @@ export function AttendanceView({
   };
 
   const handleDiscard = () => {
-    setEntries(originalEntries);
-    setHasUnsavedChanges(false);
+    setEditsMap({});
   };
 
   const handleUpdateNote = (studentId: string, noteText: string) => {
-    setEntries((prev) =>
-      prev.map((e) =>
-        e.student_id === studentId ? { ...e, note: noteText || null } : e
-      )
-    );
+    const base = baseEntries.find((e) => e.student_id === studentId);
+    setEditsMap((prev) => ({
+      ...prev,
+      [studentId]: {
+        status: prev[studentId]?.status ?? base?.status ?? "present",
+        note: noteText || null,
+      },
+    }));
     setSaveSuccess(false);
-    setHasUnsavedChanges(true);
   };
 
   const filteredEntries = useMemo(() => {
@@ -238,7 +256,7 @@ export function AttendanceView({
     return { total, present, absent, late, holiday, pct, isFullHoliday };
   }, [entries]);
 
-  const selectedBatch = initialBatches.find((b) => b.id === selectedBatchId);
+  const selectedBatch = initialBatches.find((b) => b.id === activeBatchId);
   const isToday = selectedDate === getTodayString();
 
   const renderAttendanceCard = (entry: BatchAttendanceEntry) => {
@@ -534,7 +552,7 @@ export function AttendanceView({
             </p>
           </div>
         </div>
-      ) : isPending ? (
+      ) : isRosterLoading ? (
         <div className="p-16 flex flex-col items-center justify-center gap-3">
           <div className="w-6 h-6 border-2 border-black/20 dark:border-white/20 border-t-black dark:border-t-white rounded-full animate-spin" />
           <span className="text-xs text-[#71717A] dark:text-[#A1A1AA]">

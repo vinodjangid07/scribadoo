@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { useTopLoader } from "nextjs-toploader";
+import React, { useState, useMemo, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useMonthlyFeesQuery } from "@/lib/queries";
 import { StudentFeeEntry, MonthlyFeeSummary, PaymentMethod } from "@/types/fees";
 import { RecordPaymentModal } from "./record-payment-modal";
 import { BulkPaymentModal } from "./bulk-payment-modal";
@@ -28,9 +28,9 @@ import {
 } from "lucide-react";
 
 interface FeesViewProps {
-  initialMonth: string;
-  initialEntries: StudentFeeEntry[];
-  initialSummary: MonthlyFeeSummary;
+  initialMonth?: string;
+  initialEntries?: StudentFeeEntry[];
+  initialSummary?: MonthlyFeeSummary;
   batches?: Array<{
     id: string;
     name: string;
@@ -77,13 +77,33 @@ export function FeesView({
   initialSummary,
   batches = [],
 }: FeesViewProps) {
-  const router = useRouter();
-  const loader = useTopLoader();
-  const [isPending, startTransition] = useTransition();
+  const queryClient = useQueryClient();
   const { profile, user } = useUser();
   const teacherName = profile?.fullName || user?.email?.split("@")[0] || "Teacher";
 
   const [selectedMonth, setSelectedMonth] = useState<string>(initialMonth || getCurrentMonthString());
+  const { data: feeQueryData, isLoading: isFeeLoading } = useMonthlyFeesQuery(selectedMonth);
+
+  const monthEntries = useMemo(
+    () => feeQueryData?.entries ?? initialEntries,
+    [feeQueryData?.entries, initialEntries]
+  );
+  const monthSummary = useMemo<MonthlyFeeSummary>(
+    () =>
+      feeQueryData?.summary ??
+      initialSummary ?? {
+        month: selectedMonth,
+        totalBilled: 0,
+        totalCollected: 0,
+        totalPending: 0,
+        totalStudents: 0,
+        paidCount: 0,
+        pendingCount: 0,
+        partiallyPaidCount: 0,
+      },
+    [feeQueryData?.summary, initialSummary, selectedMonth]
+  );
+  const isCycleLoading = isFeeLoading && !feeQueryData;
   const [filterStatus, setFilterStatus] = useState<"all" | "pending" | "paid" | "partially_paid">("all");
   const [selectedBatchId, setSelectedBatchId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -114,10 +134,9 @@ export function FeesView({
   const navigateToMonth = (month: string) => {
     setSelectedMonth(month);
     setSelectedStudentIds(new Set());
-    loader.start();
-    startTransition(() => {
-      router.push(`/fees?month=${month}`, { scroll: false });
-    });
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/fees?month=${month}`);
+    }
   };
 
   const handleShiftMonth = (delta: number) => {
@@ -131,7 +150,7 @@ export function FeesView({
   };
 
   const filteredEntries = useMemo(() => {
-    let result = initialEntries;
+    let result = monthEntries;
 
     if (filterStatus === "pending") {
       result = result.filter((e) => e.status === "pending" || e.status === "overdue");
@@ -170,7 +189,7 @@ export function FeesView({
       }
       return a.student_name.localeCompare(b.student_name);
     });
-  }, [initialEntries, filterStatus, selectedBatchId, searchQuery]);
+  }, [monthEntries, filterStatus, selectedBatchId, searchQuery]);
 
   const pendingFilteredEntries = useMemo(() => {
     return filteredEntries.filter((e) => e.balance_remaining > 0);
@@ -219,8 +238,8 @@ export function FeesView({
   };
 
   const selectedEntriesList = useMemo(() => {
-    return initialEntries.filter((e) => selectedStudentIds.has(e.student_id));
-  }, [initialEntries, selectedStudentIds]);
+    return monthEntries.filter((e) => selectedStudentIds.has(e.student_id));
+  }, [monthEntries, selectedStudentIds]);
 
   const totalSelectedDue = useMemo(() => {
     return selectedEntriesList.reduce(
@@ -236,7 +255,7 @@ export function FeesView({
     method: PaymentMethod,
     month: string
   ) => {
-    const entry = initialEntries.find((e) => e.student_name === studentName);
+    const entry = monthEntries.find((e) => e.student_name === studentName);
     setReceiptModalData({
       receiptNumber,
       studentName,
@@ -247,7 +266,7 @@ export function FeesView({
       month,
       teacherName,
     });
-    router.refresh();
+    void queryClient.invalidateQueries({ queryKey: ["workspace"] });
   };
 
   const handleBulkPaymentSuccess = (count: number, total: number) => {
@@ -256,7 +275,7 @@ export function FeesView({
     setTimeout(() => {
       setBulkSuccessBanner(null);
     }, 6000);
-    router.refresh();
+    void queryClient.invalidateQueries({ queryKey: ["workspace"] });
   };
 
   const renderFeeCard = useCallback(
@@ -482,10 +501,12 @@ export function FeesView({
             Collected ({formatMonthDisplay(selectedMonth)})
           </div>
           <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight text-[#18181B] dark:text-[#EDEDED] mt-1 tabular-nums truncate">
-            ₹{Number(initialSummary.totalCollected || 0).toLocaleString("en-IN")}
+            {isCycleLoading ? "—" : `₹${Number(monthSummary.totalCollected || 0).toLocaleString("en-IN")}`}
           </div>
           <div className="hidden sm:block text-xs text-[#71717A] dark:text-[#A1A1AA] mt-0.5 tabular-nums">
-            {initialSummary.paidCount} of {initialSummary.totalStudents} students cleared
+            {isCycleLoading
+              ? "Loading month totals..."
+              : `${monthSummary.paidCount} of ${monthSummary.totalStudents} students cleared`}
           </div>
         </div>
 
@@ -494,10 +515,12 @@ export function FeesView({
             Pending Dues
           </div>
           <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight text-[#18181B] dark:text-[#EDEDED] mt-1 tabular-nums truncate">
-            ₹{Number(initialSummary.totalPending || 0).toLocaleString("en-IN")}
+            {isCycleLoading ? "—" : `₹${Number(monthSummary.totalPending || 0).toLocaleString("en-IN")}`}
           </div>
           <div className="hidden sm:block text-xs text-[#71717A] dark:text-[#A1A1AA] mt-0.5 tabular-nums">
-            {initialSummary.pendingCount + initialSummary.partiallyPaidCount} students with dues
+            {isCycleLoading
+              ? "Fetching dues..."
+              : `${monthSummary.pendingCount + monthSummary.partiallyPaidCount} students with dues`}
           </div>
         </div>
 
@@ -506,7 +529,7 @@ export function FeesView({
             Total Billed
           </div>
           <div className="font-heading text-lg sm:text-2xl font-bold tracking-tight text-[#18181B] dark:text-[#EDEDED] mt-1 tabular-nums truncate">
-            ₹{Number(initialSummary.totalBilled || 0).toLocaleString("en-IN")}
+            {isCycleLoading ? "—" : `₹${Number(monthSummary.totalBilled || 0).toLocaleString("en-IN")}`}
           </div>
           <div className="hidden sm:block text-xs text-[#71717A] dark:text-[#A1A1AA] mt-0.5">
             Active batch enrollments
@@ -534,7 +557,7 @@ export function FeesView({
                   : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
               }`}
             >
-              All ({initialEntries.length})
+              All ({monthEntries.length})
             </button>
             <button
               type="button"
@@ -545,7 +568,7 @@ export function FeesView({
                   : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
               }`}
             >
-              Pending ({initialSummary.pendingCount})
+              Pending ({monthSummary.pendingCount})
             </button>
             <button
               type="button"
@@ -556,9 +579,9 @@ export function FeesView({
                   : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
               }`}
             >
-              Paid ({initialSummary.paidCount})
+              Paid ({monthSummary.paidCount})
             </button>
-            {initialSummary.partiallyPaidCount > 0 && (
+            {monthSummary.partiallyPaidCount > 0 && (
               <button
                 type="button"
                 onClick={() => setFilterStatus("partially_paid")}
@@ -568,7 +591,7 @@ export function FeesView({
                     : "text-[#71717A] dark:text-[#A1A1AA] hover:text-[#18181B] dark:hover:text-[#EDEDED]"
                 }`}
               >
-                Partial ({initialSummary.partiallyPaidCount})
+                Partial ({monthSummary.partiallyPaidCount})
               </button>
             )}
           </div>
@@ -623,7 +646,7 @@ export function FeesView({
         </div>
       )}
 
-      {isPending ? (
+      {isCycleLoading ? (
         <div className="p-16 flex flex-col items-center justify-center gap-3">
           <div className="w-6 h-6 border-2 border-black/20 dark:border-white/20 border-t-black dark:border-t-white rounded-full animate-spin" />
           <span className="text-xs text-[#71717A] dark:text-[#A1A1AA]">Loading fee cycle...</span>

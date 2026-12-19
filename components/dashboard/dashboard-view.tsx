@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ExecutiveDashboardData,
   OverdueStudentItem,
@@ -30,7 +30,7 @@ interface DashboardViewProps {
 }
 
 export function DashboardView({ initialData }: DashboardViewProps) {
-  const router = useRouter();
+  const queryClient = useQueryClient();
   const { profile, user } = useUser();
   const fullName = profile?.fullName || user?.email?.split("@")[0] || "Teacher";
 
@@ -82,7 +82,7 @@ export function DashboardView({ initialData }: DashboardViewProps) {
   const handleMarkAllPresent = async (batchId: string) => {
     const res = await markBatchAllPresentToday(batchId);
     if (!res.error) {
-      router.refresh();
+      void queryClient.invalidateQueries({ queryKey: ["workspace"] });
     }
   };
 
@@ -128,7 +128,7 @@ export function DashboardView({ initialData }: DashboardViewProps) {
       month,
       teacherName: fullName,
     });
-    router.refresh();
+    void queryClient.invalidateQueries({ queryKey: ["workspace"] });
   };
 
   return (

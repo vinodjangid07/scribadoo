@@ -10,6 +10,7 @@ import {
   ReactNode,
 } from "react";
 import { User } from "@supabase/supabase-js";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/utils/supabase/client";
 import { useRouter } from "next/navigation";
 
@@ -42,6 +43,7 @@ export function UserProvider({
   const [profile, setProfile] = useState<UserProfile | null>(initialProfile);
   const [isLoading, setIsLoading] = useState(!initialUser);
   const router = useRouter();
+  const queryClient = useQueryClient();
   const lastFetchedIdRef = useRef<string | null>(null);
 
   const fetchProfile = useCallback(async (userId: string, email: string) => {
@@ -117,11 +119,12 @@ export function UserProvider({
   const signOut = useCallback(async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    queryClient.clear();
     lastFetchedIdRef.current = null;
     setUser(null);
     setProfile(null);
     router.push("/login");
-  }, [router]);
+  }, [queryClient, router]);
 
   return (
     <UserContext.Provider
